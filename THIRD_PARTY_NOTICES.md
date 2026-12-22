@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-This repository (`claude-dark-mpe`) is an independent implementation authored under the MIT License (`Copyright (c) 2026 Ultramarine-1011`, see [LICENSE](LICENSE)). All stylesheet rules, inline SVG icon geometries, menu installer logic, HTML TOC runtime, and CLI export helpers in this repository are independently implemented for this project without copying third-party stylesheet code.
+This repository (`claude-theme-mpe`) is an independent implementation authored under the MIT License (`Copyright (c) 2026 Ultramarine-1011`, see [LICENSE](LICENSE)). All stylesheet rules, inline SVG icon geometries, menu installer logic, HTML TOC runtime, and CLI export helpers in this repository are independently implemented for this project without copying third-party stylesheet code.
 
 ## Unofficial Theme & Trademark Notice
 
@@ -12,7 +12,7 @@ Optional document front-matter and print utility class names (`headnum` / `headn
 
 ## Host Extension Interoperability
 
-- **Markdown Preview Enhanced** (`shd101wyy/markdown-preview-enhanced`, v0.8.41)
+- **Markdown Preview Enhanced** (`shd101wyy/markdown-preview-enhanced`, v0.8.41 / v0.8.42 / v0.8.44)
   - License: University of Illinois/NCSA Open Source License
   - Source: <https://github.com/shd101wyy/markdown-preview-enhanced>
   - Relationship: Not bundled or redistributed. When the user opts in via `npm run install:menus`, the installer registers `claude-dark.css` and export commands in the user's local MPE installation after backing up original files to `.claude-dark-backup`, automatically rolls back partial edits if installation fails, and preserves `.claude-dark-backup` if rollback itself encounters an error so the user can recover MPE. Original files can be restored at any time with `npm run uninstall:menus`.

@@ -3,7 +3,11 @@ import Module, { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
-const supportedPrefix = 'shd101wyy.markdown-preview-enhanced-0.8.41';
+const supportedPrefixes = [
+  'shd101wyy.markdown-preview-enhanced-0.8.44',
+  'shd101wyy.markdown-preview-enhanced-0.8.42',
+  'shd101wyy.markdown-preview-enhanced-0.8.41',
+];
 
 function parseArgs(argv) {
   const positionals = [];
@@ -51,11 +55,13 @@ function findExtensionDirs() {
   const home = homedir();
   const roots = [join(home, '.cursor', 'extensions'), join(home, '.vscode', 'extensions')];
   const found = [];
-  for (const root of roots) {
-    if (!existsSync(root)) continue;
-    for (const entry of readdirSync(root, { withFileTypes: true })) {
-      if (entry.isDirectory() && entry.name.startsWith(supportedPrefix)) {
-        found.push(join(root, entry.name));
+  for (const prefix of supportedPrefixes) {
+    for (const root of roots) {
+      if (!existsSync(root)) continue;
+      for (const entry of readdirSync(root, { withFileTypes: true })) {
+        if (entry.isDirectory() && entry.name.startsWith(prefix)) {
+          found.push(join(root, entry.name));
+        }
       }
     }
   }
@@ -73,7 +79,7 @@ function resolveExtensionDir(explicitDir) {
 
   const candidates = findExtensionDirs();
   if (!candidates.length) {
-    throw new Error('未找到 MPE 0.8.41 扩展目录，请使用 --ext "<MPE 扩展目录>" 指定。');
+    throw new Error('未找到 MPE 0.8.41 / 0.8.42 / 0.8.44 扩展目录，请使用 --ext "<MPE 扩展目录>" 指定。');
   }
 
   const patched = candidates.find((dir) => {
@@ -83,7 +89,7 @@ function resolveExtensionDir(explicitDir) {
   if (patched) return patched;
 
   throw new Error(
-    `检测到 MPE 0.8.41（${candidates[0]}），但尚未安装 Claude Dark 导出补丁。请先运行：\n  npm run install:menus -- "${candidates[0]}"`,
+    `检测到 MPE（${candidates[0]}），但尚未安装 Claude Dark 导出补丁。请先运行：\n  npm run install:menus -- "${candidates[0]}"`,
   );
 }
 

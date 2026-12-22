@@ -37,7 +37,7 @@ A pair of warm, low-saturation reading themes (**Claude Dark** and **Claude Ligh
 4. To switch between Dark and Light in universal installation, change `@claude-theme: dark;` at the top of `style.less` to `@claude-theme: light;` and save.
 5. To avoid style bleed from built-in themes, set MPE's preview theme to `none.css` and code block theme to `default.css`.
 
-Default global stylesheet paths in MPE 0.8.41 (overridden if `markdown-preview-enhanced.configPath` is set):
+Default global stylesheet paths in MPE 0.8.41 / 0.8.42 / 0.8.44 (overridden if `markdown-preview-enhanced.configPath` is set):
 
 | OS | Global Stylesheet Path |
 | --- | --- |
@@ -48,14 +48,14 @@ To uninstall, restore your backup or remove the Claude Dark / Light rules from t
 
 ## Advanced Installation (Menu Registration, Theme Switcher, One-Click Export & HTML Sidebar TOC)
 
-Supports MPE **0.8.41 desktop** with Node.js 20+ on macOS, Windows, and Linux. The universal CSS installation remains fully functional without patching the extension.
+Supports MPE **0.8.41 / 0.8.42 / 0.8.44 desktop** with Node.js 20+ on macOS, Windows, and Linux. The universal CSS installation remains fully functional without patching the extension.
 
-1. Run **Open Extensions Folder** from the Command Palette (typically `~/.cursor/extensions/` or `~/.vscode/extensions/`, where `~` is `%USERPROFILE%` on Windows) and locate `shd101wyy.markdown-preview-enhanced-0.8.41*`.
+1. Run **Open Extensions Folder** from the Command Palette (typically `~/.cursor/extensions/` or `~/.vscode/extensions/`, where `~` is `%USERPROFILE%` on Windows) and locate `shd101wyy.markdown-preview-enhanced-0.8.44*` (or `0.8.42*` / `0.8.41*`).
 2. Quit Cursor / VS Code, then run:
 
 ```sh
 npm ci
-npm run install:menus -- "/path/to/shd101wyy.markdown-preview-enhanced-0.8.41"
+npm run install:menus -- "/path/to/shd101wyy.markdown-preview-enhanced-0.8.44"
 ```
 
 3. Reopen your editor and choose your theme in either way:
@@ -63,10 +63,10 @@ npm run install:menus -- "/path/to/shd101wyy.markdown-preview-enhanced-0.8.41"
    - Or run **Claude Theme: Switch Dark / Light** from the Command Palette (`⌘⇧P` / `Ctrl+Shift+P`) to toggle both preview and matching code-block themes at once.
    If you previously used universal installation, clear Claude Dark / Light rules from global `style.less` first.
 
-The installer verifies version `0.8.41`, backs up original extension files into `.claude-dark-backup`, automatically rolls back all modified files and partial backups if installation fails partway (e.g., if the editor still holds a file lock), and is idempotent—re-running `install:menus` updates both Dark and Light compiled CSS and patches cleanly. To restore the extension to its exact original state:
+The installer verifies version `0.8.41`, `0.8.42`, or `0.8.44`, backs up original extension files into `.claude-dark-backup`, automatically rolls back all modified files and partial backups if installation fails partway (e.g., if the editor still holds a file lock), and is idempotent—re-running `install:menus` updates both Dark and Light compiled CSS and patches cleanly. To restore the extension to its exact original state:
 
 ```sh
-npm run uninstall:menus -- "/path/to/shd101wyy.markdown-preview-enhanced-0.8.41"
+npm run uninstall:menus -- "/path/to/shd101wyy.markdown-preview-enhanced-0.8.44"
 ```
 
 ## One-Click HTML & PDF Export
@@ -84,7 +84,7 @@ After running `install:menus`, you can export and automatically open the result 
   npm run export:html -- path/to/file.md --theme light
   npm run export:pdf -- path/to/file.md --theme light
   ```
-  Optional flags: `--theme <dark|light>` (overrides your editor's active Claude theme), `--no-open` (skip opening the output file), and `--ext "<MPE extension dir>"` (auto-detects patched Cursor / VS Code MPE 0.8.41 by default).
+  Optional flags: `--theme <dark|light>` (overrides your editor's active Claude theme), `--no-open` (skip opening the output file), and `--ext "<MPE extension dir>"` (auto-detects patched Cursor / VS Code MPE 0.8.41 / 0.8.42 / 0.8.44 by default).
 
 Exports use MPE's native Crossnote engine and write `.html` / `.pdf` next to the source Markdown file. HTML exports run in MPE's `offline` mode—inlining stylesheets, KaTeX assets, Mermaid output, inline SVG icons, and the TOC script into a single self-contained file (with `@import-fonts: true` by default, Google Fonts web fonts still load when online and fall back to local system fonts when offline; see [Typography](#typography)). Dark PDF exports switch to a high-contrast white paper print palette, while Light PDF exports preserve the warm vintage paper `#E6E2D8` palette seamlessly across the page (requires Chrome/Chromium or `markdown-preview-enhanced.chromePath`).
 

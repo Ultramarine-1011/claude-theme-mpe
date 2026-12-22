@@ -8,7 +8,7 @@ const themes = [
   { id: 'claude-dark', file: 'claude-dark.css', label: 'Claude Dark', lessTheme: 'dark', anchor: 'atom-dark' },
   { id: 'claude-light', file: 'claude-light.css', label: 'Claude Light', lessTheme: 'light', anchor: 'atom-light' },
 ];
-const supportedVersion = '0.8.41';
+const supportedVersions = new Set(['0.8.41', '0.8.42', '0.8.44']);
 const commandKinds = ['preview-theme', 'code-block-theme'];
 
 const markdownEditorWhen =
@@ -34,24 +34,26 @@ const contributedCommands = [
   },
 ];
 
-const tocAnchor =
-  `if(this.notebook.config.enableScriptExecution&&!r.isPresentationMode&&!n.isForPrint&&(!("html"in r)||r.html&&r.html.toc!==!1)&&(ge=\`<div class="md-sidebar-toc">\${this.tocHTML}</div>\`,He='<a id="sidebar-toc-btn">\\u2261</a>',be=\`
-<script>
-\${r.html&&r.html.toc?"document.body.setAttribute('html-show-sidebar-toc', true)":""}
-var sidebarTOCBtn = document.getElementById('sidebar-toc-btn')
-sidebarTOCBtn.addEventListener('click', function(event) {
-  event.stopPropagation()
-  if (document.body.hasAttribute('html-show-sidebar-toc')) {
-    document.body.removeAttribute('html-show-sidebar-toc')
-  } else {
-    document.body.setAttribute('html-show-sidebar-toc', true)
-  }
-})
-</script>
-      \`),`;
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
-const commandsAnchor = 'e.subscriptions.push(lr.commands.registerCommand("_crossnote.htmlExport",st)),';
-const exportsAnchor = 'var yau={};Mu(yau,{activate:()=>Cau});module.exports=Hi(yau);';
+function matchUnique(source, regex, label) {
+  const matches = [...source.matchAll(new RegExp(regex.source, 'g'))];
+  if (matches.length !== 1) {
+    throw new Error(`找不到唯一的 MPE ${label} 注册位置，请使用 README 中的通用安装。`);
+  }
+  return matches[0];
+}
+
+function matchUniqueIdentifier(source, regex, label) {
+  const matches = [...source.matchAll(new RegExp(regex.source, 'g'))];
+  const ids = new Set(matches.map((m) => m[1]));
+  if (ids.size !== 1) {
+    throw new Error(`找不到唯一的 MPE ${label} 注册位置，请使用 README 中的通用安装。`);
+  }
+  return [...ids][0];
+}
 
 function replaceOnce(source, original, replacement, label) {
   if (source.includes(replacement)) return source;
@@ -142,48 +144,87 @@ function registerMenu(source, kind) {
   return source;
 }
 
-function buildTocBlock(tocRuntimeScript) {
+function buildTocBlock(tocRuntimeScript, { yamlVar, optVar, tocHtmlVar, tocBtnVar, tocScriptVar, trailingIf }) {
   const scriptLiteral = JSON.stringify(tocRuntimeScript);
   return (
-    `if(!r.isPresentationMode&&!n.isForPrint&&(typeof r.html!=="object"||r.html===null||r.html.toc!==!1)&&this.tocHTML){` +
-    `ge='<div class="md-sidebar-toc"><div class="md-sidebar-toc-resize-handle" title="Drag to resize"></div><div class="md-sidebar-toc-content">'+this.tocHTML+'</div></div>';` +
-    `He='<button id="sidebar-toc-btn" type="button" aria-label="Toggle table of contents" title="Toggle table of contents"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>';` +
-    `be="\\n<script>\\n"+${scriptLiteral}+"\\n</script>\\n";` +
-    `}if(`
+    `if(!${yamlVar}.isPresentationMode&&!${optVar}.isForPrint&&(typeof ${yamlVar}.html!=="object"||${yamlVar}.html===null||${yamlVar}.html.toc!==!1)&&this.tocHTML){` +
+    `${tocHtmlVar}='<div class="md-sidebar-toc"><div class="md-sidebar-toc-resize-handle" title="Drag to resize"></div><div class="md-sidebar-toc-content">'+this.tocHTML+'</div></div>';` +
+    `${tocBtnVar}='<button id="sidebar-toc-btn" type="button" aria-label="Toggle table of contents" title="Toggle table of contents"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>';` +
+    `${tocScriptVar}="\\n<script>\\n"+${scriptLiteral}+"\\n</script>\\n";` +
+    `}${trailingIf ? 'if(' : ''}`
   );
 }
 
-function buildCommandsBlock() {
-  const handler = `async function __claudeDarkRunExport(uriArg,format){try{if(F2()){lr.window.showErrorMessage(lr.l10n.t("Not supported in MPE web extension."));return}let ed=lr.window.activeTextEditor;let target=uriArg&&typeof uriArg.fsPath==="string"?uriArg:ed?.document?.uri;if(!target){lr.window.showWarningMessage(lr.l10n.t("Open a markdown file first."));return}if(target.scheme!=="file"){lr.window.showWarningMessage("Claude Theme export only supports local files.");return}let openDoc=ed&&ed.document&&ed.document.uri.toString()===target.toString()?ed.document:lr.workspace.textDocuments.find(d=>d.uri.toString()===target.toString()||d.uri.fsPath===target.fsPath);if(openDoc){if(!Kf(openDoc)){lr.window.showWarningMessage(lr.l10n.t("Open a markdown file first."));return}if(openDoc.isDirty){let saved=await openDoc.save();if(!saved)return}}else{let exts=ki("markdownFileExtensions")??[];let ext=eD.extname(target.fsPath).toLowerCase();if(!exts.includes(ext)){lr.window.showWarningMessage(lr.l10n.t("Open a markdown file first."));return}}await lr.window.withProgress({location:lr.ProgressLocation.Notification,title:format==="pdf"?"Claude Theme: Exporting PDF...":"Claude Theme: Exporting HTML..."},async()=>{let provider=await a(target);let engine=provider.getEngine(target);if(format==="pdf"){let out=await engine.chromeExport({fileType:"pdf",openFileAfterGeneration:!0});lr.window.showInformationMessage(\`File \${i6.basename(out)} was created at path: \${out}\`)}else{let out=await engine.htmlExport({offline:!0});R5e(out);lr.window.showInformationMessage(lr.l10n.t("File {name} was created at path: {path}",{name:i6.basename(out),path:out}))}})}catch(err){lr.window.showErrorMessage(String(err))}}`;
-  const switchHandler = `async function __claudeDarkSwitchTheme(){try{let cfg=lr.workspace.getConfiguration("markdown-preview-enhanced");let cur=cfg.get("previewTheme");let next=cur==="claude-light.css"?"claude-dark.css":"claude-light.css";let insp=cfg.inspect("previewTheme");let target=insp&&insp.workspaceValue!==undefined?lr.ConfigurationTarget.Workspace:lr.ConfigurationTarget.Global;await cfg.update("previewTheme",next,target);let codeTheme=cfg.get("codeBlockTheme");if(codeTheme==="claude-dark.css"||codeTheme==="claude-light.css"){let codeInsp=cfg.inspect("codeBlockTheme");let codeTarget=codeInsp&&codeInsp.workspaceValue!==undefined?lr.ConfigurationTarget.Workspace:lr.ConfigurationTarget.Global;await cfg.update("codeBlockTheme",next,codeTarget)}lr.window.showInformationMessage(\`Switched MPE theme to \${next==="claude-light.css"?"Claude Light":"Claude Dark"}.\`)}catch(err){lr.window.showErrorMessage(String(err))}}`;
+function buildCommandsBlock({
+  commandsAnchor,
+  ctxVar,
+  vscodeVar,
+  providerGetter,
+  isMarkdownDoc,
+  getConfig,
+  openFileFn,
+}) {
+  const handler =
+    `async function __claudeDarkRunExport(uriArg,format){try{` +
+    `if(process.env.IS_VSCODE_WEB_EXTENSION==="true"){${vscodeVar}.window.showErrorMessage(${vscodeVar}.l10n.t("Not supported in MPE web extension."));return}` +
+    `let pathMod=require("node:path");` +
+    `let ed=${vscodeVar}.window.activeTextEditor;` +
+    `let target=uriArg&&typeof uriArg.fsPath==="string"?uriArg:ed?.document?.uri;` +
+    `if(!target){${vscodeVar}.window.showWarningMessage(${vscodeVar}.l10n.t("Open a markdown file first."));return}` +
+    `if(target.scheme!=="file"){${vscodeVar}.window.showWarningMessage("Claude Theme export only supports local files.");return}` +
+    `let openDoc=ed&&ed.document&&ed.document.uri.toString()===target.toString()?ed.document:${vscodeVar}.workspace.textDocuments.find(d=>d.uri.toString()===target.toString()||d.uri.fsPath===target.fsPath);` +
+    `if(openDoc){if(!${isMarkdownDoc}(openDoc)){${vscodeVar}.window.showWarningMessage(${vscodeVar}.l10n.t("Open a markdown file first."));return}` +
+    `if(openDoc.isDirty){let saved=await openDoc.save();if(!saved)return}}` +
+    `else{let exts=${getConfig}("markdownFileExtensions")??[];let ext=pathMod.extname(target.fsPath).toLowerCase();` +
+    `if(!exts.includes(ext)){${vscodeVar}.window.showWarningMessage(${vscodeVar}.l10n.t("Open a markdown file first."));return}}` +
+    `await ${vscodeVar}.window.withProgress({location:${vscodeVar}.ProgressLocation.Notification,title:format==="pdf"?"Claude Theme: Exporting PDF...":"Claude Theme: Exporting HTML..."},async()=>{` +
+    `let provider=await ${providerGetter}(target);let engine=provider.getEngine(target);` +
+    `if(format==="pdf"){let out=await engine.chromeExport({fileType:"pdf",openFileAfterGeneration:!0});${vscodeVar}.window.showInformationMessage(\`File \${pathMod.basename(out)} was created at path: \${out}\`)}` +
+    `else{let out=await engine.htmlExport({offline:!0});${openFileFn}(out);${vscodeVar}.window.showInformationMessage(${vscodeVar}.l10n.t("File {name} was created at path: {path}",{name:pathMod.basename(out),path:out}))}` +
+    `})}catch(err){${vscodeVar}.window.showErrorMessage(String(err))}}`;
+  const switchHandler =
+    `async function __claudeDarkSwitchTheme(){try{` +
+    `let cfg=${vscodeVar}.workspace.getConfiguration("markdown-preview-enhanced");` +
+    `let cur=cfg.get("previewTheme");` +
+    `let next=cur==="claude-light.css"?"claude-dark.css":"claude-light.css";` +
+    `let insp=cfg.inspect("previewTheme");` +
+    `let target=insp&&insp.workspaceValue!==undefined?${vscodeVar}.ConfigurationTarget.Workspace:${vscodeVar}.ConfigurationTarget.Global;` +
+    `await cfg.update("previewTheme",next,target);` +
+    `let codeTheme=cfg.get("codeBlockTheme");` +
+    `if(codeTheme==="claude-dark.css"||codeTheme==="claude-light.css"){` +
+    `let codeInsp=cfg.inspect("codeBlockTheme");` +
+    `let codeTarget=codeInsp&&codeInsp.workspaceValue!==undefined?${vscodeVar}.ConfigurationTarget.Workspace:${vscodeVar}.ConfigurationTarget.Global;` +
+    `await cfg.update("codeBlockTheme",next,codeTarget)}` +
+    `${vscodeVar}.window.showInformationMessage(\`Switched MPE theme to \${next==="claude-light.css"?"Claude Light":"Claude Dark"}.\`)}` +
+    `catch(err){${vscodeVar}.window.showErrorMessage(String(err))}}`;
   return (
     commandsAnchor +
     `(()=>{${handler}${switchHandler}` +
-    `e.subscriptions.push(lr.commands.registerCommand("claude-dark.exportHtmlAndOpen",u=>__claudeDarkRunExport(u,"html")));` +
-    `e.subscriptions.push(lr.commands.registerCommand("claude-dark.exportPdfAndOpen",u=>__claudeDarkRunExport(u,"pdf")));` +
-    `e.subscriptions.push(lr.commands.registerCommand("claude-dark.switchTheme",()=>__claudeDarkSwitchTheme()));` +
+    `${ctxVar}.subscriptions.push(${vscodeVar}.commands.registerCommand("claude-dark.exportHtmlAndOpen",u=>__claudeDarkRunExport(u,"html")));` +
+    `${ctxVar}.subscriptions.push(${vscodeVar}.commands.registerCommand("claude-dark.exportPdfAndOpen",u=>__claudeDarkRunExport(u,"pdf")));` +
+    `${ctxVar}.subscriptions.push(${vscodeVar}.commands.registerCommand("claude-dark.switchTheme",()=>__claudeDarkSwitchTheme()));` +
     `})(),`
   );
 }
 
-function buildCliExportsBlock() {
+function buildCliExportsBlock({ utilityObj, notebookClass, openFileFn, exportsObj, exportHelper, activateFn, toCommonJs }) {
   return (
     `async function __claudeDarkExport({filePath,format="html",open=!0,theme="",config={}}={}){` +
-    `const p=require("node:path");` +
-    `const abs=p.resolve(filePath);` +
-    `let nbDir=p.dirname(abs);` +
-    `Pv.setCrossnoteBuildDirectory(p.resolve(__dirname,"../../crossnote"));` +
+    `const pathMod=require("node:path");` +
+    `const abs=pathMod.resolve(filePath);` +
+    `let nbDir=pathMod.dirname(abs);` +
+    `${utilityObj}.setCrossnoteBuildDirectory(pathMod.resolve(__dirname,"../../crossnote"));` +
     `const normTheme=theme==="light"||theme==="claude-light.css"?"claude-light.css":theme==="dark"||theme==="claude-dark.css"?"claude-dark.css":"";` +
     `const previewTheme=normTheme||(config.previewTheme==="claude-light.css"||config.previewTheme==="claude-dark.css"?config.previewTheme:"claude-dark.css");` +
     `const codeBlockTheme=normTheme||(!config.codeBlockTheme||config.codeBlockTheme==="auto.css"?previewTheme:config.codeBlockTheme);` +
-    `const nb=await dhr.init({notebookPath:nbDir,config:{...config,previewTheme,codeBlockTheme}});` +
+    `const nb=await ${notebookClass}.init({notebookPath:nbDir,config:{...config,previewTheme,codeBlockTheme}});` +
     `const engine=nb.getNoteMarkdownEngine(abs);` +
     `if(format==="pdf"){return await engine.chromeExport({fileType:"pdf",openFileAfterGeneration:!!open});}` +
     `const out=await engine.htmlExport({offline:!0});` +
-    `if(open)R5e(out);` +
+    `if(open)${openFileFn}(out);` +
     `return out;` +
     `}` +
-    `var yau={};Mu(yau,{activate:()=>Cau,claudeDarkExport:()=>__claudeDarkExport});module.exports=Hi(yau);`
+    `var ${exportsObj}={};${exportHelper}(${exportsObj},{activate:()=>${activateFn},claudeDarkExport:()=>__claudeDarkExport});module.exports=${toCommonJs}(${exportsObj});`
   );
 }
 
@@ -206,10 +247,12 @@ function assertSupportedManifest(manifest) {
   if (
     manifest.publisher !== 'shd101wyy' ||
     manifest.name !== 'markdown-preview-enhanced' ||
-    manifest.version !== supportedVersion ||
+    !supportedVersions.has(manifest.version) ||
     manifest.main !== './out/native/extension.js'
   ) {
-    throw new Error(`菜单安装支持 MPE ${supportedVersion} 桌面版，请使用 README 中的通用安装。`);
+    throw new Error(
+      `菜单安装支持 MPE ${[...supportedVersions].join(' / ')} 桌面版（当前检测到 ${manifest.version ?? '未知版本'}），请使用 README 中的通用安装。`,
+    );
   }
 }
 
@@ -291,7 +334,7 @@ async function install(extensionPath) {
   const backupRoot = join(root, '.claude-dark-backup');
   const backupRootExisted = await pathExists(backupRoot);
 
-  // When a valid 0.8.41 backup already exists, patch deterministically from the backup baseline.
+  // When a valid backup already exists, patch deterministically from the backup baseline.
   const manifestText = await readBaselineFile(root, backupRoot, manifestPath);
   const manifest = JSON.parse(manifestText);
   assertSupportedManifest(manifest);
@@ -310,30 +353,61 @@ async function install(extensionPath) {
   const menu = commandKinds.reduce(registerMenu, preview);
   const themeFiles = JSON.stringify(themes.map((t) => t.file));
   const autoPrismEntries = themes.map((t) => `"${t.file}":"${t.file}",`).join('');
-  let engine = replaceOnce(main, 'Dh.AutoPrismThemeMap={', `Dh.AutoPrismThemeMap={${autoPrismEntries}`, '自动代码块主题');
-  engine = replaceOnce(
-    engine,
-    'Dh.PreviewThemeColorCounterparts={',
-    'Dh.PreviewThemeColorCounterparts={"claude-light.css":"claude-dark.css","claude-dark.css":"claude-light.css",',
+
+  const autoPrismMatch = matchUnique(main, /\b([\w$]+)\.AutoPrismThemeMap=\{/, '自动代码块主题');
+  let engine = replaceOnce(
+    main,
+    `${autoPrismMatch[1]}.AutoPrismThemeMap={`,
+    `${autoPrismMatch[1]}.AutoPrismThemeMap={${autoPrismEntries}`,
+    '自动代码块主题',
+  );
+  const previewCounterpartsMatch = matchUnique(
+    main,
+    /\b([\w$]+)\.PreviewThemeColorCounterparts=\{/,
     '预览主题明暗映射',
   );
   engine = replaceOnce(
     engine,
-    'Dh.PrismThemeColorCounterparts={',
-    'Dh.PrismThemeColorCounterparts={"claude-light.css":"claude-dark.css","claude-dark.css":"claude-light.css",',
+    `${previewCounterpartsMatch[1]}.PreviewThemeColorCounterparts={`,
+    `${previewCounterpartsMatch[1]}.PreviewThemeColorCounterparts={"claude-light.css":"claude-dark.css","claude-dark.css":"claude-light.css",`,
+    '预览主题明暗映射',
+  );
+  const prismCounterpartsMatch = matchUnique(
+    main,
+    /\b([\w$]+)\.PrismThemeColorCounterparts=\{/,
+    '代码块主题明暗映射',
+  );
+  engine = replaceOnce(
+    engine,
+    `${prismCounterpartsMatch[1]}.PrismThemeColorCounterparts={`,
+    `${prismCounterpartsMatch[1]}.PrismThemeColorCounterparts={"claude-light.css":"claude-dark.css","claude-dark.css":"claude-light.css",`,
     '代码块主题明暗映射',
   );
   // Keep Claude Dark / Light loaded for PDF export so each print palette can take effect.
-  engine = replaceOnce(
-    engine,
-    'if(J&&!r.isPresentationMode)V+=',
-    `if(J&&!r.isPresentationMode&&!${themeFiles}.includes(this.getPrismTheme(r.isPresentationMode,r)))V+=`,
+  const codeBlockExportMatch = matchUnique(
+    main,
+    /if\(([\w$]+)&&!([\w$]+)\.isPresentationMode\)([\w$]+)\+=await this\.fs\.readFile\([\w$]+\.resolve\([\w$]+\(\),"\.\/styles\/prism_theme\/github\.css"\)\)/,
     '代码块导出',
   );
+  const [, codePrintCond, codeOptVar] = codeBlockExportMatch;
+  const codeBlockExportTarget = `if(${codePrintCond}&&!${codeOptVar}.isPresentationMode)`;
+  const codeBlockExportUpdated = codeBlockExportMatch[0].replace(
+    codeBlockExportTarget,
+    () =>
+      `if(${codePrintCond}&&!${codeOptVar}.isPresentationMode&&!${themeFiles}.includes(this.getPrismTheme(${codeOptVar}.isPresentationMode,${codeOptVar})))`,
+  );
+  engine = replaceOnce(engine, codeBlockExportMatch[0], codeBlockExportUpdated, '代码块导出');
+
+  const previewExportMatch = matchUnique(
+    main,
+    /let ([\w$]+)=[\w$]+\.resolveThemeForExport\(this\.notebook\.config\.previewTheme,"preview"\),[\w$]+=[\w$]+\?[\w$]+\.darkVariantOf\(\1,[\w$]+\.PreviewThemeColorCounterparts\):null;if\(([\w$]+)\)([\w$]+\+=await this\.fs\.readFile\([\w$]+\.resolve\([\w$]+\(\),"\.\/styles\/preview_theme\/github-light\.css"\)\))/,
+    '预览导出',
+  );
+  const [, previewThemeVar, previewPrintCond, previewAppendStmt] = previewExportMatch;
   engine = replaceOnce(
     engine,
-    'if(J)V+=await this.fs.readFile(Ro.resolve(ZA(),"./styles/preview_theme/github-light.css"))',
-    `if(J&&!${themeFiles}.includes(et))V+=await this.fs.readFile(Ro.resolve(ZA(),"./styles/preview_theme/github-light.css"))`,
+    `if(${previewPrintCond})${previewAppendStmt}`,
+    `if(${previewPrintCond}&&!${themeFiles}.includes(${previewThemeVar}))${previewAppendStmt}`,
     '预览导出',
   );
   engine = replaceOnce(
@@ -342,9 +416,96 @@ async function install(extensionPath) {
     'printBackground:this.notebook.config.printBackground||this.notebook.config.previewTheme==="claude-light.css",',
     '浅色 PDF 背景导出',
   );
-  engine = upsertMarkedBlock(engine, 'TOC', tocAnchor, buildTocBlock(tocRuntimeScript), 'HTML 导出目录');
-  engine = upsertMarkedBlock(engine, 'COMMANDS', commandsAnchor, buildCommandsBlock(), '编辑器导出命令');
-  engine = upsertMarkedBlock(engine, 'CLI', exportsAnchor, buildCliExportsBlock(), '命令行导出入口');
+
+  const tocMatch = matchUnique(
+    main,
+    /(if\()?this\.notebook\.config\.enableScriptExecution&&!([\w$]+)\.isPresentationMode&&!([\w$]+)\.isForPrint&&\(!\("html"in \2\)\|\|\2\.html&&\2\.html\.toc!==!1\)&&\(([\w$]+)=`<div class="md-sidebar-toc">\$\{this\.tocHTML\}<\/div>`,([\w$]+)='<a id="sidebar-toc-btn">\\u2261<\/a>',([\w$]+)=`\n<script>\n\$\{\2\.html&&\2\.html\.toc\?"document\.body\.setAttribute\('html-show-sidebar-toc', true\)":""\}\nvar sidebarTOCBtn = document\.getElementById\('sidebar-toc-btn'\)\nsidebarTOCBtn\.addEventListener\('click', function\(event\) \{\n  event\.stopPropagation\(\)\n  if \(document\.body\.hasAttribute\('html-show-sidebar-toc'\)\) \{\n    document\.body\.removeAttribute\('html-show-sidebar-toc'\)\n  \} else \{\n    document\.body\.setAttribute\('html-show-sidebar-toc', true\)\n  \}\n\}\)\n<\/script>\n      `\)(,|;)/,
+    'HTML 导出目录',
+  );
+  const trailingIf = tocMatch[1] === 'if(' && tocMatch[7] === ',';
+  engine = upsertMarkedBlock(
+    engine,
+    'TOC',
+    tocMatch[0],
+    buildTocBlock(tocRuntimeScript, {
+      yamlVar: tocMatch[2],
+      optVar: tocMatch[3],
+      tocHtmlVar: tocMatch[4],
+      tocBtnVar: tocMatch[5],
+      tocScriptVar: tocMatch[6],
+      trailingIf,
+    }),
+    'HTML 导出目录',
+  );
+
+  const commandsMatch = matchUnique(
+    main,
+    /([\w$]+)\.subscriptions\.push\(([\w$]+)\.commands\.registerCommand\("_crossnote\.htmlExport",([\w$]+)\)\),/,
+    '编辑器导出命令',
+  );
+  const ctxVar = commandsMatch[1];
+  const vscodeVar = commandsMatch[2];
+  const providerGetter = matchUnique(
+    main,
+    new RegExp(
+      `async function ([\\w$]+)\\(([\\w$]+)\\)\\{return await [\\w$]+\\.getPreviewContentProvider\\(\\2,${escapeRegExp(ctxVar)}\\)\\}`,
+    ),
+    '预览内容提供器',
+  )[1];
+  const isMarkdownDoc = matchUnique(
+    main,
+    /function ([\w$]+)\(([\w$]+)\)\{let [\w$]+=\(\2\.languageId==="markdown"/,
+    'Markdown 文档判断',
+  )[1];
+  const getConfig = matchUnique(
+    main,
+    /function ([\w$]+)\(([\w$]+)\)\{return [\w$]+\.workspace\.getConfiguration\("markdown-preview-enhanced"\)\.get\(\2\)\}/,
+    '扩展配置读取',
+  )[1];
+  const utilityMatch = matchUnique(
+    main,
+    /var ([\w$]+)=\{addFileProtocol:[\w$]+,getCrossnoteBuildDirectory:[\w$]+,openFile:([\w$]+),setCrossnoteBuildDirectory:/,
+    'Crossnote 工具对象',
+  );
+  const utilityObj = utilityMatch[1];
+  const openFileFn = utilityMatch[2];
+  const exportsMatch = matchUnique(
+    main,
+    /var ([\w$]+)=\{\};([\w$]+)\(\1,\{activate:\(\)=>([\w$]+)\}\);module\.exports=([\w$]+)\(\1\);/,
+    '命令行导出入口',
+  );
+  const notebookClass = matchUniqueIdentifier(main, /([\w$]+)\.init\(\{notebookPath:/, 'Notebook 初始化');
+
+  engine = upsertMarkedBlock(
+    engine,
+    'COMMANDS',
+    commandsMatch[0],
+    buildCommandsBlock({
+      commandsAnchor: commandsMatch[0],
+      ctxVar,
+      vscodeVar,
+      providerGetter,
+      isMarkdownDoc,
+      getConfig,
+      openFileFn,
+    }),
+    '编辑器导出命令',
+  );
+  engine = upsertMarkedBlock(
+    engine,
+    'CLI',
+    exportsMatch[0],
+    buildCliExportsBlock({
+      utilityObj,
+      notebookClass,
+      openFileFn,
+      exportsObj: exportsMatch[1],
+      exportHelper: exportsMatch[2],
+      activateFn: exportsMatch[3],
+      toCommonJs: exportsMatch[4],
+    }),
+    '命令行导出入口',
+  );
 
   const lessPath = fileURLToPath(new URL('../style.less', import.meta.url));
   const style = await readFile(lessPath, 'utf8');

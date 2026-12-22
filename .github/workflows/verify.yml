@@ -60,12 +60,12 @@ jobs:
               if (!existsSync(img)) throw new Error(`Missing screenshot ${img}`);
             }
           '
-      - name: Verify rollback, install, HTML/PDF export, reinstall, and uninstall in MPE 0.8.41
+      - name: Verify rollback, install, HTML/PDF export, reinstall, and uninstall in MPE 0.8.44
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $fixture = Join-Path $env:RUNNER_TEMP 'MPE fixture'
           $archive = Join-Path $env:RUNNER_TEMP 'mpe.zip'
-          $url = 'https://open-vsx.org/api/shd101wyy/markdown-preview-enhanced/0.8.41/file/shd101wyy.markdown-preview-enhanced-0.8.41.vsix'
+          $url = 'https://open-vsx.org/api/shd101wyy/markdown-preview-enhanced/0.8.44/file/shd101wyy.markdown-preview-enhanced-0.8.44.vsix'
           Invoke-WebRequest -Uri $url -OutFile $archive -TimeoutSec 120
           Expand-Archive -LiteralPath $archive -DestinationPath $fixture
           $extension = Join-Path $fixture 'extension'
@@ -146,8 +146,11 @@ jobs:
             foreach ($part in @('md-sidebar-toc', 'md-sidebar-toc-resize-handle', 'sidebar-toc-btn', '列表、任务与定义', 'katex')) {
               if ($exported -notmatch [regex]::Escape($part)) { throw "Exported HTML ($themeName) missing $part" }
             }
-            if ($themeName -eq 'light' -and ($exported -notmatch '#e6e2d8' -or $exported -match '#262624')) {
-              throw 'Light HTML export color check failed'
+            if ($themeName -eq 'light') {
+              $styleText = ([regex]::Matches($exported, '(?s)<style[^>]*>(.*?)</style>') | ForEach-Object { $_.Groups[1].Value }) -join "`n"
+              if ($styleText -notmatch '#e6e2d8' -or $styleText -match '#262624') {
+                throw 'Light HTML export color check failed'
+              }
             }
             Remove-Item -LiteralPath 'preview.html' -Force
 

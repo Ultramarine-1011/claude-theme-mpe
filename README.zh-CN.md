@@ -37,7 +37,7 @@
 4. 如需在通用安装中切换为 Light 主题，只需将 `style.less` 顶部的 `@claude-theme: dark;` 改为 `@claude-theme: light;` 并保存即可。
 5. 为避免内置主题叠加干扰，建议将 MPE 预览主题设为 `none.css`，代码块主题设为 `default.css`。
 
-MPE 0.8.41 的默认全局样式路径如下（若设置了 `markdown-preview-enhanced.configPath` 则以该目录为准）：
+MPE 0.8.41 / 0.8.42 / 0.8.44 的默认全局样式路径如下（若设置了 `markdown-preview-enhanced.configPath` 则以该目录为准）：
 
 | 系统 | 全局样式路径 |
 | --- | --- |
@@ -48,9 +48,9 @@ MPE 0.8.41 的默认全局样式路径如下（若设置了 `markdown-preview-en
 
 ## 高级安装（注册菜单、主题切换、快捷导出与 HTML 侧边栏目录）
 
-支持 macOS、Windows 与 Linux 上的 MPE **0.8.41 桌面版**（需 Node.js 20 或更新版本）。通用 CSS 安装方式仍然完整保留，无需修改扩展即可使用全部核心样式。
+支持 macOS、Windows 与 Linux 上的 MPE **0.8.41 / 0.8.42 / 0.8.44 桌面版**（需 Node.js 20 或更新版本）。通用 CSS 安装方式仍然完整保留，无需修改扩展即可使用全部核心样式。
 
-1. 在命令面板搜索 **Open Extensions Folder**（常见位置为 Cursor 的 `~/.cursor/extensions/` 或 VS Code 的 `~/.vscode/extensions/`，Windows 中 `~` 为 `%USERPROFILE%`），找到 `shd101wyy.markdown-preview-enhanced-0.8.41*` 目录。
+1. 在命令面板搜索 **Open Extensions Folder**（常见位置为 Cursor 的 `~/.cursor/extensions/` 或 VS Code 的 `~/.vscode/extensions/`，Windows 中 `~` 为 `%USERPROFILE%`），找到 `shd101wyy.markdown-preview-enhanced-0.8.44*`（或 `0.8.42*` / `0.8.41*`）目录。
 2. 完全退出对应编辑器，在本仓库目录运行：
 
 ```sh
@@ -63,7 +63,7 @@ npm run install:menus -- "MPE 扩展目录的完整路径"
    - 或直接在命令面板（`⌘⇧P` / `Ctrl+Shift+P`）运行 **Claude Theme: Switch Dark / Light**，一键在 Dark 与 Light 间切换并同步匹配的代码块主题。
    若此前使用过通用安装，请先清空全局 `style.less` 中的 Claude 样式。
 
-安装脚本会校验 MPE `0.8.41` 版本，并将原始文件备份到扩展目录内的 `.claude-dark-backup`。支持幂等重复运行以更新两套主题样式或补丁；若安装中途因文件被占用等原因失败，脚本会自动整体回滚所有已修改文件与临时备份。如需一键恢复原始扩展文件，运行：
+安装脚本会校验 MPE `0.8.41` / `0.8.42` / `0.8.44` 版本，并将原始文件备份到扩展目录内的 `.claude-dark-backup`。支持幂等重复运行以更新两套主题样式或补丁；若安装中途因文件被占用等原因失败，脚本会自动整体回滚所有已修改文件与临时备份。如需一键恢复原始扩展文件，运行：
 
 ```sh
 npm run uninstall:menus -- "MPE 扩展目录的完整路径"
@@ -84,7 +84,7 @@ npm run uninstall:menus -- "MPE 扩展目录的完整路径"
   npm run export:html -- path/to/file.md --theme light
   npm run export:pdf -- path/to/file.md --theme light
   ```
-  可选参数：`--theme <dark|light>`（显式指定导出主题，覆盖编辑器当前配置）、`--no-open`（仅生成文件不自动打开）、`--ext "<MPE 扩展目录>"`（显式指定扩展目录；默认自动查找已打补丁的 Cursor / VS Code MPE 0.8.41）。
+  可选参数：`--theme <dark|light>`（显式指定导出主题，覆盖编辑器当前配置）、`--no-open`（仅生成文件不自动打开）、`--ext "<MPE 扩展目录>"`（显式指定扩展目录；默认自动查找已打补丁的 Cursor / VS Code MPE 0.8.41 / 0.8.42 / 0.8.44）。
 
 导出直接复用 MPE 原生 Crossnote 引擎，默认在源文件同目录生成同名 `.html` / `.pdf`。HTML 使用 MPE 的 `offline` 离线模式将样式表、KaTeX 资源、Mermaid 图形、内联 SVG 图标与目录脚本全量内嵌进单文件 HTML（默认 `@import-fonts: true` 时仍会保留 Google Fonts `@import` 规则，联网时加载在线字体，离线或不可达时自动回退至本地系统字体；详见[字体](#字体)）。Dark 主题 PDF 导出使用高对比度白底纸面打印样式，Light 主题 PDF 导出则整页保持柔和的 `#E6E2D8` 复古暖灰纸张底色（需本机安装 Chrome/Chromium 或已配置 `markdown-preview-enhanced.chromePath`）。
 
